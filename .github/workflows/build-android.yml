@@ -74,6 +74,7 @@ jobs:
       - name: Gradle memory settings
         run: |
           {
+            echo ""
             echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
             echo "org.gradle.daemon=false"
           } >> android/gradle.properties
