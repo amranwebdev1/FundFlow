@@ -45,16 +45,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Android SDK info and licenses
+      - name: Android SDK licenses
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls "$ANDROID_HOME" || true
-          ls "$ANDROID_HOME/cmdline-tools" || true
           mkdir -p "$ANDROID_HOME/licenses"
           printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n' > "$ANDROID_HOME/licenses/android-sdk-license"
           printf '\n84831b9409646a918e30573bab4c9c91346d8abd\n' > "$ANDROID_HOME/licenses/android-sdk-preview-license"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          echo "লাইসেন্স ধাপ শেষ"
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -69,6 +65,11 @@ jobs:
 
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Inspect inline modules task (diagnostic)
+        run: |
+          echo "node: $(node -v)"
+          grep -rn "generateInlineModules" node_modules/expo/android node_modules/expo-modules-core/android node_modules/expo-modules-autolinking --include=*.gradle --include=*.kts --include=*.kt --include=*.js -s | head -20 || true
 
       - name: Gradle memory settings
         run: |
@@ -108,12 +109,35 @@ jobs:
       - name: Build APK
         if: ${{ env.BUILD_TYPE == 'apk' || env.BUILD_TYPE == 'both' }}
         working-directory: android
-        run: ./gradlew assembleRelease $INIT_ARGS --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease $INIT_ARGS --no-daemon --stacktrace -PreactNativeArchitectures=arm64-v8a,armeabi-v7a 2>&1 | tee "$GITHUB_WORKSPACE/build-apk.log"
 
       - name: Build AAB
         if: ${{ env.BUILD_TYPE == 'aab' || env.BUILD_TYPE == 'both' }}
         working-directory: android
-        run: ./gradlew bundleRelease $INIT_ARGS --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        run: |
+          set -o pipefail
+          ./gradlew bundleRelease $INIT_ARGS --no-daemon --stacktrace -PreactNativeArchitectures=arm64-v8a,armeabi-v7a 2>&1 | tee "$GITHUB_WORKSPACE/build-aab.log"
+
+      - name: Show error details
+        if: failure()
+        run: |
+          for f in build-apk.log build-aab.log; do
+            test -f "$f" || continue
+            echo "===== $f : ত্রুটির আশপাশ ====="
+            grep -n -i -B6 -A25 "Caused by\|Error:\|error:\|Cannot find\|ENOENT\|SyntaxError\|TypeError\|ReferenceError\|node:internal" "$f" | head -200
+            echo "===== $f : শেষের ৪০ লাইন ====="
+            tail -40 "$f"
+          done
+
+      - name: Upload full logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: build-*.log
+          retention-days: 14
 
       - name: Collect files
         run: |
