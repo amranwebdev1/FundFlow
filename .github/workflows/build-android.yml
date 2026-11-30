@@ -1,0 +1,127 @@
+name: Build Android (APK / AAB)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'কী বানাবেন? (apk = সরাসরি ইনস্টল, aab = Play Store, both = দুটোই)'
+        type: choice
+        default: apk
+        options:
+          - apk
+          - aab
+          - both
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      BUILD_TYPE: ${{ github.event.inputs.build_type || 'both' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Check required assets
+        run: |
+          for f in assets/icon.png assets/adaptive-icon.png assets/splash-icon.png assets/profile.jpg; do
+            test -f "$f" || { echo "ফাইল নেই: $f"; exit 1; }
+          done
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Gradle memory settings
+        run: |
+          {
+            echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+            echo "org.gradle.daemon=false"
+          } >> android/gradle.properties
+
+      - name: Release signing (only when secrets exist)
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          cat > "$RUNNER_TEMP/signing.gradle" <<'GRADLE'
+          allprojects {
+            afterEvaluate { project ->
+              if (project.plugins.hasPlugin('com.android.application')) {
+                project.android {
+                  signingConfigs {
+                    release {
+                      storeFile file(System.getenv('KEYSTORE_PATH'))
+                      storePassword System.getenv('KEYSTORE_PASSWORD')
+                      keyAlias System.getenv('KEY_ALIAS')
+                      keyPassword System.getenv('KEY_PASSWORD')
+                    }
+                  }
+                  buildTypes {
+                    release { signingConfig signingConfigs.release }
+                  }
+                }
+              }
+            }
+          }
+          GRADLE
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "INIT_ARGS=-I $RUNNER_TEMP/signing.gradle" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        if: ${{ env.BUILD_TYPE == 'apk' || env.BUILD_TYPE == 'both' }}
+        working-directory: android
+        run: ./gradlew assembleRelease $INIT_ARGS --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Build AAB
+        if: ${{ env.BUILD_TYPE == 'aab' || env.BUILD_TYPE == 'both' }}
+        working-directory: android
+        run: ./gradlew bundleRelease $INIT_ARGS --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Collect files
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/*.apk out/FundFlow.apk 2>/dev/null || true
+          cp android/app/build/outputs/bundle/release/*.aab out/FundFlow.aab 2>/dev/null || true
+          if [ -z "$(ls -A out)" ]; then echo "কোনো APK বা AAB তৈরি হয়নি"; exit 1; fi
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FundFlow-android
+          path: out/*
+          retention-days: 30
+
+      - name: Attach to GitHub Release (tag builds)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
