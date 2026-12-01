@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, Pressable, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LayoutDashboard, Wallet, ArrowLeftRight, Users, Menu, Plus } from 'lucide-react-native';
@@ -9,6 +9,16 @@ export default function TabsLayout() {
   const { colors } = useApp();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [kbOpen, setKbOpen] = useState(false);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKbOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKbOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const tab = (name, title, Icon) => (
     <Tabs.Screen
@@ -22,6 +32,7 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
+          tabBarHideOnKeyboard: true,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarStyle: {
@@ -39,24 +50,26 @@ export default function TabsLayout() {
         {tab('people', 'মানুষ', Users)}
         {tab('more', 'আরও', Menu)}
       </Tabs>
-      <Pressable
-        onPress={() => router.push('/transactions/form')}
-        accessibilityLabel="নতুন লেনদেন"
-        style={{
-          position: 'absolute',
-          right: 16,
-          bottom: 62 + insets.bottom + 14,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: colors.primary,
-          alignItems: 'center',
-          justifyContent: 'center',
-          elevation: 6,
-        }}
-      >
-        <Plus size={28} color="#fff" />
-      </Pressable>
+      {kbOpen ? null : (
+        <Pressable
+          onPress={() => router.push('/transactions/form')}
+          accessibilityLabel="নতুন লেনদেন"
+          style={{
+            position: 'absolute',
+            right: 16,
+            bottom: 62 + insets.bottom + 14,
+            width: 56,
+            height: 56,
+            borderRadius: 28,
+            backgroundColor: colors.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+            elevation: 6,
+          }}
+        >
+          <Plus size={28} color="#fff" />
+        </Pressable>
+      )}
     </View>
   );
 }

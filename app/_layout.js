@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -78,7 +78,9 @@ function Gate() {
   return (
     <LockProvider>
       <StatusBar style={app.isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }} />
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </KeyboardAvoidingView>
       <LockOverlay />
     </LockProvider>
   );

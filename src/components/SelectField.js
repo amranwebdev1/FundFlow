@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FlatList, Modal, Pressable, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, Text, View } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { F } from '../theme/fonts';
@@ -42,41 +42,43 @@ export default function SelectField({
       ) : null}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
-          <Pressable
-            onPress={() => {}}
-            style={{ backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '70%', padding: 16 }}
-          >
-            <Text style={{ fontFamily: F.bold, fontSize: 17, color: colors.text, marginBottom: 8 }}>
-              {label || placeholder}
-            </Text>
-            <FlatList
-              data={data}
-              keyExtractor={(o) => String(o.value)}
-              keyboardShouldPersistTaps="handled"
-              ListEmptyComponent={
-                <Text style={{ fontFamily: F.regular, color: colors.textMuted, paddingVertical: 12 }}>কিছু পাওয়া যায়নি।</Text>
-              }
-              renderItem={({ item }) => (
-                <Pressable
-                  onPress={() => { onChange(item.value); setOpen(false); }}
-                  style={{ paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.border }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: item.value === value ? F.bold : F.regular,
-                      fontSize: 15,
-                      color: item.value === value ? colors.primary : colors.text,
-                    }}
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
+            <Pressable
+              onPress={() => {}}
+              style={{ backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '70%', padding: 16 }}
+            >
+              <Text style={{ fontFamily: F.bold, fontSize: 17, color: colors.text, marginBottom: 8 }}>
+                {label || placeholder}
+              </Text>
+              <FlatList
+                data={data}
+                keyExtractor={(o) => String(o.value)}
+                keyboardShouldPersistTaps="handled"
+                ListEmptyComponent={
+                  <Text style={{ fontFamily: F.regular, color: colors.textMuted, paddingVertical: 12 }}>কিছু পাওয়া যায়নি।</Text>
+                }
+                renderItem={({ item }) => (
+                  <Pressable
+                    onPress={() => { onChange(item.value); setOpen(false); }}
+                    style={{ paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.border }}
                   >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              )}
-            />
-            {typeof footer === "function" ? footer(() => setOpen(false)) : footer}
+                    <Text
+                      style={{
+                        fontFamily: item.value === value ? F.bold : F.regular,
+                        fontSize: 15,
+                        color: item.value === value ? colors.primary : colors.text,
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                )}
+              />
+              {typeof footer === 'function' ? footer(() => setOpen(false)) : footer}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

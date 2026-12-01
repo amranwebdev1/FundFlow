@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { Fingerprint, Lock } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { useLock } from '../context/LockContext';
@@ -87,7 +87,7 @@ export default function LockOverlay() {
 
   return (
     <Modal visible={locked} animationType="none" statusBarTranslucent onRequestClose={() => {}}>
-      <View style={{ flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
           <Lock size={28} color="#fff" />
         </View>
@@ -147,7 +147,7 @@ export default function LockOverlay() {
             </Pressable>
           </>
         )}
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
