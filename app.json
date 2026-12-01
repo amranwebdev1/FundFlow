@@ -12,7 +12,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#047857"
+        "backgroundColor": "#000000"
       },
       "package": "com.fundflow.app",
       "versionCode": 1
